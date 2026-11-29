@@ -4,16 +4,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toBlob } from "html-to-image";
-
+import Input from "../../../components/ui/Field";
 import AlertGraphic from "../../../components/facebook/AlertGraphic";
 import WideGraphic from "../../../components/facebook/WideGraphic";
 
 import {
-  Field,
   Slider,
   Toggle,
   fieldClass,
 } from "../../../components/facebook/DashboardUI";
+
 
 import {
   TEMPLATES,
@@ -639,7 +639,7 @@ https://lanka-pulse-ai.vercel.app/
           <div className="space-y-5">
 
             {/* Select article */}
-            <Field label="Select News Article">
+            <Input label="Select News Article">
               <select
                 value={selectedId}
                 onChange={(event) =>
@@ -679,10 +679,10 @@ https://lanka-pulse-ai.vercel.app/
       </option>
                 ))}
               </select>
-            </Field>
+            </Input>
 
             {/* Sinhala headline */}
-            <Field
+            <Input
               label="Sinhala Headline"
               right={
                 <span className="text-xs text-slate-500">
@@ -698,10 +698,10 @@ https://lanka-pulse-ai.vercel.app/
                 rows={3}
                 className={fieldClass}
               />
-            </Field>
+            </Input>
 
             {/* English headline */}
-            <Field
+            <Input
               label="English Headline"
               right={
                 <span className="text-xs text-slate-500">
@@ -717,10 +717,10 @@ https://lanka-pulse-ai.vercel.app/
                 rows={2}
                 className={fieldClass}
               />
-            </Field>
+            </Input>
 
             {/* Sinhala summary */}
-            <Field label="Sinhala Summary">
+            <Input label="Sinhala Summary">
               <textarea
                 value={summarySi}
                 onChange={(event) =>
@@ -729,10 +729,10 @@ https://lanka-pulse-ai.vercel.app/
                 rows={4}
                 className={fieldClass}
               />
-            </Field>
+            </Input>
 
             {/* English summary */}
-            <Field label="English Summary">
+            <Input label="English Summary">
               <textarea
                 value={summaryEn}
                 onChange={(event) =>
@@ -741,10 +741,10 @@ https://lanka-pulse-ai.vercel.app/
                 rows={4}
                 className={fieldClass}
               />
-            </Field>
+            </Input>
 
             {/* Facebook caption */}
-            <Field
+            <Input
               label="Facebook Caption"
               right={
                 <button
@@ -764,7 +764,7 @@ https://lanka-pulse-ai.vercel.app/
                 rows={9}
                 className={fieldClass}
               />
-            </Field>
+            </Input>
 
             {/* Actions */}
             <div className="flex flex-wrap gap-3">

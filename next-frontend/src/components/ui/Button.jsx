@@ -4,7 +4,7 @@ import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 
 const VARIANTS = {
   primary:
-    "group/btn inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#00e6b8] px-6 py-3 text-sm font-bold text-[#020617] shadow-lg shadow-[#00e6b8]/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#42f5d0] hover:shadow-xl hover:shadow-[#00e6b8]/25",
+    "group/btn inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#00e6b8] px-6 py-3 text-sm font-bold text-[#020617] shadow-lg shadow-[#00e6b8]/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#16C7A4] hover:text-white hover:shadow-xl hover:shadow-[#00e6b8]/25",
 
   secondary:
     "border border-slate-200 bg-slate-100 text-slate-800 hover:border-accent hover:bg-accent hover:text-dark-background dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-main dark:hover:border-accent dark:hover:bg-accent dark:hover:text-dark-background",
