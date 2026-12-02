@@ -3,8 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ThemeProvider, useTheme } from "@teispace/next-themes";
-import { useState, useEffect } from "react";
+import { useTheme } from "@teispace/next-themes";
+import { useState, useEffect, useRef } from "react";
 import {
   FiSun,
   FiMoon,
@@ -14,6 +14,8 @@ import {
   FiShield,
   FiArrowUpRight,
   FiActivity,
+  FiUser,
+  FiLogOut,
 } from "react-icons/fi";
 
 const LINKS = [
@@ -32,6 +34,149 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [adminDropdownOpen, setAdminDropdownOpen] = useState(false);
+
+  const adminMenuRef = useRef(null);
+
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+  useEffect(() => {
+    let active = true;
+
+    const checkAdminAuth = async () => {
+      const token = sessionStorage.getItem("admin_token");
+
+      if (!token) {
+        if (active) {
+          setIsAdmin(false);
+          setAuthChecking(false);
+        }
+        return;
+      }
+
+      // Show admin state immediately from the saved login, then verify.
+      try {
+        const saved = JSON.parse(sessionStorage.getItem("admin_user") || "null");
+        if (active && saved?.role === "admin") setIsAdmin(true);
+      } catch {}
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/admin/me`, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        // Token rejected by the server -> logged out
+        if (response.status === 401 || response.status === 403) {
+          sessionStorage.removeItem("admin_token");
+          sessionStorage.removeItem("admin_user");
+          if (active) setIsAdmin(false);
+          return;
+        }
+
+        if (response.ok) {
+          const result = await response.json();
+          const me =
+            result.user ||
+            result.admin ||
+            result.data?.user ||
+            result.data?.admin ||
+            result.data ||
+            result;
+
+          if (me?.role && me.role !== "admin") {
+            sessionStorage.removeItem("admin_token");
+            sessionStorage.removeItem("admin_user");
+            if (active) setIsAdmin(false);
+            return;
+          }
+
+          if (active) setIsAdmin(true);
+        }
+      } catch (error) {
+        // Network/CORS error: keep the saved login state
+        console.error("Admin check failed:", error);
+      } finally {
+        if (active) setAuthChecking(false);
+      }
+    };
+
+    checkAdminAuth();
+
+    const handleAuthChange = () => {
+      setAuthChecking(true);
+      checkAdminAuth();
+    };
+
+    window.addEventListener("admin-auth-changed", handleAuthChange);
+
+    return () => {
+      active = false;
+      window.removeEventListener("admin-auth-changed", handleAuthChange);
+    };
+  }, [API_BASE_URL, pathname]);
+
+  // Not logged in -> go to sign in page. Logged in -> toggle admin dropdown.
+  const handleAdminShortcut = () => {
+    if (authChecking) return;
+
+    if (!isAdmin) {
+      router.push("/login");
+      return;
+    }
+
+    setAdminDropdownOpen((open) => !open);
+  };
+
+  const handleAdminLogout = async () => {
+    const token = sessionStorage.getItem("admin_token");
+
+    try {
+      if (token) {
+        await fetch(`${API_BASE_URL}/admin/logout`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Logout request failed:", error);
+    } finally {
+      sessionStorage.removeItem("admin_token");
+      sessionStorage.removeItem("admin_user");
+
+      setIsAdmin(false);
+      setAdminDropdownOpen(false);
+
+      window.dispatchEvent(new Event("admin-auth-changed"));
+
+      router.push("/login");
+    }
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        adminMenuRef.current &&
+        !adminMenuRef.current.contains(event.target)
+      ) {
+        setAdminDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -40,22 +185,24 @@ export default function Navbar() {
   useEffect(() => {
     setMenuOpen(false);
     setSearchOpen(false);
+    setAdminDropdownOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen && !searchOpen) return;
+    if (!menuOpen && !searchOpen && !adminDropdownOpen) return;
 
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setMenuOpen(false);
         setSearchOpen(false);
+        setAdminDropdownOpen(false);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [menuOpen, searchOpen]);
+  }, [menuOpen, searchOpen, adminDropdownOpen]);
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
@@ -98,7 +245,6 @@ export default function Navbar() {
       <div className="border-b border-border/70 bg-background/85 shadow-lg shadow-black/[0.025] backdrop-blur-2xl dark:border-dark-border/70 dark:bg-dark-background/85">
         <div className="container-custom">
           <div className="flex min-h-[76px] items-center justify-between gap-2 sm:gap-4">
-
             {/* Brand */}
             <Link
               href="/"
@@ -185,7 +331,6 @@ export default function Navbar() {
 
             {/* Action Buttons */}
             <div className="flex shrink-0 items-center gap-1.5 min-[401px]:gap-2">
-
               {/* Mobile Search Icon - separate from menu */}
               {/* <button
                 type="button"
@@ -226,15 +371,50 @@ export default function Navbar() {
                 )}
               </button>
 
-              {/* Admin Shortcut */}
-              <Link
-                href="/admin/facebook"
-                aria-label="Admin dashboard"
-                title="Admin dashboard"
-                className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-all duration-300 hover:border-cyan-500/50 hover:bg-cyan-500/10 hover:text-cyan-600 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-muted dark:hover:text-cyan-300 sm:flex"
-              >
-                <FiShield size={18} />
-              </Link>
+              {/* Admin Shortcut Dropdown */}
+              <div ref={adminMenuRef} className="relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={handleAdminShortcut}
+                  disabled={authChecking}
+                  aria-label={isAdmin ? "Open admin menu" : "Admin sign in"}
+                  aria-expanded={adminDropdownOpen}
+                  title={isAdmin ? "Admin menu" : "Admin sign in"}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-all duration-300 hover:border-cyan-500/50 hover:bg-cyan-500/10 hover:text-cyan-600 disabled:opacity-50 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-muted dark:hover:text-cyan-300"
+                >
+                  <FiShield size={18} />
+                </button>
+
+                {isAdmin && adminDropdownOpen && (
+                  <div className="absolute right-0 top-full z-[60] mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-background shadow-xl shadow-black/10 dark:border-dark-border dark:bg-dark-background">
+                    <div className="border-b border-border/70 px-4 py-3 dark:border-dark-border/70">
+                      <p className="text-xs font-semibold text-text-muted dark:text-dark-text-muted">
+                        ADMIN ACCOUNT
+                      </p>
+                    </div>
+
+                    <div className="p-2">
+                      <Link
+                        href="/admin/facebook"
+                        onClick={() => setAdminDropdownOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-text-main transition hover:bg-cyan-500/10 hover:text-cyan-600 dark:text-dark-text-main dark:hover:text-cyan-300"
+                      >
+                        <FiShield size={17} />
+                        Admin Panel
+                      </Link>
+
+                      <Link
+                        href="/admin/profile"
+                        onClick={() => setAdminDropdownOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-text-main transition hover:bg-cyan-500/10 hover:text-cyan-600 dark:text-dark-text-main dark:hover:text-cyan-300"
+                      >
+                        <FiUser size={17} />
+                        Profile
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Mobile Menu Icon - separate from search */}
               <button
@@ -248,24 +428,6 @@ export default function Navbar() {
               </button>
             </div>
           </div>
-
-          {/* Tablet Navigation */}
-        {/* <div className="hidden items-center justify-center gap-2 pb-3 lg:flex xl:hidden">
-  {LINKS.map((link) => (
-    <Link
-      key={link.href}
-      href={link.href}
-      aria-current={isActive(link.href) ? "page" : undefined}
-      className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition ${
-        isActive(link.href)
-          ? "bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"
-          : "text-text-muted hover:bg-surface dark:text-dark-text-muted dark:hover:bg-dark-surface"
-      }`}
-    >
-      {link.label}
-    </Link>
-  ))}
-</div> */}
         </div>
       </div>
 
@@ -273,11 +435,7 @@ export default function Navbar() {
       {searchOpen && (
         <div className="absolute inset-x-0 top-full border-b border-border bg-background/95 shadow-xl backdrop-blur-2xl dark:border-dark-border dark:bg-dark-background/95 md:hidden">
           <div className="container-custom px-4 py-4">
-            <form
-              onSubmit={handleSearch}
-              role="search"
-              className="relative"
-            >
+            <form onSubmit={handleSearch} role="search" className="relative">
               <FiSearch
                 size={18}
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted dark:text-dark-text-muted"
@@ -310,7 +468,6 @@ export default function Navbar() {
       {menuOpen && (
         <div className="absolute inset-x-0 top-full border-b border-border bg-background/95 shadow-2xl shadow-black/10 backdrop-blur-2xl dark:border-dark-border dark:bg-dark-background/95 lg:hidden">
           <div className="container-custom px-4 py-5 sm:px-6">
-
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold text-text-main dark:text-dark-text-main">
@@ -382,21 +539,45 @@ export default function Navbar() {
                 );
               })}
 
-              <Link
-                href="/admin/facebook"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-between rounded-xl border border-border/70 px-4 py-3.5 transition hover:border-cyan-500/30 hover:bg-surface dark:border-dark-border/70 dark:hover:bg-dark-surface sm:col-span-2"
-              >
-                <span className="flex items-center gap-3 text-sm font-semibold text-text-main dark:text-dark-text-main">
-                  <FiShield size={16} className="text-cyan-500" />
-                  Admin Dashboard
-                </span>
+              {/* Admin (mobile): Admin Panel + Logout, or Sign In */}
+              {isAdmin ? (
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <Link
+                    href="/admin/facebook"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex flex-1 items-center justify-between rounded-xl border border-border/70 px-4 py-3.5 transition hover:border-cyan-500/30 hover:bg-surface dark:border-dark-border/70 dark:hover:bg-dark-surface"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold text-text-main dark:text-dark-text-main">
+                      <FiShield size={16} className="text-cyan-500" />
+                      Admin Panel
+                    </span>
 
-                <FiArrowUpRight
-                  size={16}
-                  className="text-text-muted dark:text-dark-text-muted"
-                />
-              </Link>
+                    <FiArrowUpRight size={16} />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleAdminLogout}
+                    aria-label="Logout"
+                    className="flex h-12 w-12 items-center justify-center rounded-xl border border-red-500/20 text-red-500 transition hover:bg-red-500/10"
+                  >
+                    <FiLogOut size={17} />
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between rounded-xl border border-border/70 px-4 py-3.5 transition hover:border-cyan-500/30 hover:bg-surface dark:border-dark-border/70 dark:hover:bg-dark-surface sm:col-span-2"
+                >
+                  <span className="flex items-center gap-3 text-sm font-semibold text-text-main dark:text-dark-text-main">
+                    <FiShield size={16} className="text-cyan-500" />
+                    Admin Sign In
+                  </span>
+
+                  <FiArrowUpRight size={16} />
+                </Link>
+              )}
             </nav>
 
             {/* Footer Actions */}
@@ -426,10 +607,9 @@ export default function Navbar() {
             </div>
           </div>
         </div>
-        
       )}
-            <div className="h-1 w-full bg-gradient-to-r from-primary via-light-blue to-accent" />
+
+      <div className="h-1 w-full bg-gradient-to-r from-primary via-light-blue to-accent" />
     </header>
-    
   );
 }

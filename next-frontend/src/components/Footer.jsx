@@ -62,7 +62,7 @@ export default function Footer() {
 
   return (
     <footer
-      className="relative mt-24 overflow-hidden border-t border-border bg-surface text-text-main transition-colors duration-300 dark:border-dark-border dark:bg-dark-background dark:text-dark-text-main"
+      className="relative overflow-hidden border-t border-border bg-surface text-text-main transition-colors duration-300 dark:border-dark-border dark:bg-dark-background dark:text-dark-text-main"
     >
       {/* Decorative background */}
       <div
