@@ -26,4 +26,5 @@ Route::prefix('v1')->group(function () {
     ])->middleware('throttle:5,1');
 
     Route::post('/admin/register',[AdminAuthController::class,'register']);
+    Route::post('/admin/login',[AdminAuthController::class,'login']);
 });

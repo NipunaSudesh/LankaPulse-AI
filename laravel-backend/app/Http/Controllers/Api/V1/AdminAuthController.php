@@ -31,4 +31,27 @@ class AdminAuthController extends Controller
             'token_type' => 'Bearer',
         ],201);
     }
+
+public function login(Request $request){
+    $validatedData =$request->validate([
+        'email' => 'required|string|email',
+        'password' => 'required|string',
+    ]);
+    $admin =User::where('email', $validatedData['email'])->first();
+    if(!$admin || !Hash::check($validatedData['password'], $admin->password)){
+        return response()->json([
+            'success' => false,
+            'message' => 'Invalid credentials',
+        ],401);
+    }
+    $token = $admin->createToken('auth_token')->plainTextToken;
+    return response()->json([
+        'success' => true,
+        'message' => 'Admin logged in successfully',
+        'admin' => $admin,
+        'token' => $token,
+        'token_type' => 'Bearer',
+    ],200);
+}
+
 }
