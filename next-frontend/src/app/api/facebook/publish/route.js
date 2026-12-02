@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export async function POST(request) {
   try {
-    const apiUrl = process.env.LARAVEL_API_URL;
+    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
     const publishSecret = process.env.FACEBOOK_PUBLISH_SECRET;
 
     if (!apiUrl || !publishSecret) {
