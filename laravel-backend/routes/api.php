@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminAuthController;
 use App\Http\Controllers\Api\V1\FacebookPostController;
 use App\Http\Controllers\Api\V1\NewsController;
 use Illuminate\Support\Facades\Route;
@@ -24,5 +25,5 @@ Route::prefix('v1')->group(function () {
         'publish',
     ])->middleware('throttle:5,1');
 
-    
+    Route::post('/admin/register',[AdminAuthController::class,'register']);
 });
