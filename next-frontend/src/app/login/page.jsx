@@ -3,15 +3,21 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import Input from "@/components/ui/Field";
 import Button from "@/components/ui/Button";
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,13 +25,80 @@ export default function LoginPage() {
     if (loading) return;
 
     setLoading(true);
+    setError("");
 
     try {
-      // Connect your Laravel authentication API here.
-      console.log({ email, password });
+      if (!API_BASE_URL) {
+        throw new Error(
+          "API URL is not configured. Please check your environment variables."
+        );
+      }
 
+      const response = await fetch(`${API_BASE_URL}/admin/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      // Parse Laravel API response
+      const data = await response.json();
+
+      // Handle unsuccessful login responses
+      if (!response.ok) {
+        throw new Error(
+          data.message ||
+            data.errors?.email?.[0] ||
+            "Invalid email or password."
+        );
+      }
+
+      // Support both response formats: admin and user
+      const authenticatedUser = data.user || data.admin;
+
+      // Validate authentication response
+      if (!data.token || !authenticatedUser) {
+        console.error("Invalid authentication response:", {
+          success: data.success,
+          message: data.message,
+          keys: Object.keys(data),
+        });
+
+        throw new Error(
+          "Invalid authentication response from server."
+        );
+      }
+
+      // Verify administrator role
+      if (authenticatedUser.role !== "admin") {
+        throw new Error(
+          "Access denied. This account is not an administrator."
+        );
+      }
+
+      // Store authentication information
+      sessionStorage.setItem("admin_token", data.token);
+      sessionStorage.setItem(
+        "admin_user",
+        JSON.stringify(authenticatedUser)
+      );
+
+      // Notify Navbar and other components
+      window.dispatchEvent(new Event("admin-auth-changed"));
+
+      // Redirect to admin dashboard
+      router.replace("/admin/facebook");
     } catch (error) {
-      console.error("Login failed:", error);
+      console.error("Admin login error:", error);
+
+      setError(
+        error.message || "Login failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -35,6 +108,7 @@ export default function LoginPage() {
     setEmail("");
     setPassword("");
     setShowPassword(false);
+    setError("");
   };
 
   return (
@@ -127,7 +201,9 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                   aria-pressed={showPassword}
                   className="mr-4 shrink-0 text-slate-400 transition hover:text-cyan-500"
                 >
@@ -139,6 +215,16 @@ export default function LoginPage() {
                 </button>
               </div>
             </Input>
+
+            {/* Error Message */}
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600 dark:text-red-400"
+              >
+                {error}
+              </div>
+            )}
 
             {/* Buttons */}
             <div className="flex gap-3 pt-2">
